@@ -1,0 +1,28 @@
+name: Mockatoo Passport sign-in tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sign-in:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: yarn
+      - name: Skip without Mockatoo credentials
+        if: ${{ !secrets.MOCKATOO_TEST_EMAIL || !secrets.MOCKATOO_TEST_PASSWORD }}
+        run: echo '::notice::MOCKATOO_TEST_EMAIL and MOCKATOO_TEST_PASSWORD are absent; skipping the full sign-in test.'
+      - name: Install dependencies
+        if: ${{ secrets.MOCKATOO_TEST_EMAIL && secrets.MOCKATOO_TEST_PASSWORD }}
+        run: yarn install --frozen-lockfile --ignore-scripts
+      - name: Run Passport authentication tests
+        if: ${{ secrets.MOCKATOO_TEST_EMAIL && secrets.MOCKATOO_TEST_PASSWORD }}
+        env:
+          MOCKATOO_TEST_EMAIL: ${{ secrets.MOCKATOO_TEST_EMAIL }}
+          MOCKATOO_TEST_PASSWORD: ${{ secrets.MOCKATOO_TEST_PASSWORD }}
+          MOCKATOO_OAUTH: 'true'
+          NODE_ENV: test
+        run: yarn nx test auth --runInBand
