@@ -30,6 +30,5 @@ jobs:
       - name: Run Passport authentication tests
         if: steps.creds.outputs.present == 'true'
         env:
-          MOCKATOO_OAUTH: 'true'
           NODE_ENV: test
         run: yarn nx test auth --runInBand
