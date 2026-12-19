@@ -6,23 +6,30 @@ on:
 jobs:
   sign-in:
     runs-on: ubuntu-latest
+    env:
+      MOCKATOO_TEST_EMAIL: ${{ secrets.MOCKATOO_TEST_EMAIL }}
+      MOCKATOO_TEST_PASSWORD: ${{ secrets.MOCKATOO_TEST_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version-file: '.nvmrc'
           cache: yarn
-      - name: Skip without Mockatoo credentials
-        if: ${{ !secrets.MOCKATOO_TEST_EMAIL || !secrets.MOCKATOO_TEST_PASSWORD }}
-        run: echo '::notice::MOCKATOO_TEST_EMAIL and MOCKATOO_TEST_PASSWORD are absent; skipping the full sign-in test.'
+      - id: creds
+        name: Check Mockatoo credentials
+        run: |
+          if [ -n "$MOCKATOO_TEST_EMAIL" ] && [ -n "$MOCKATOO_TEST_PASSWORD" ]; then
+            echo 'present=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'present=false' >> "$GITHUB_OUTPUT"
+            echo '::notice::MOCKATOO_TEST_EMAIL and MOCKATOO_TEST_PASSWORD are absent; skipping the full sign-in test.'
+          fi
       - name: Install dependencies
-        if: ${{ secrets.MOCKATOO_TEST_EMAIL && secrets.MOCKATOO_TEST_PASSWORD }}
+        if: steps.creds.outputs.present == 'true'
         run: yarn install --frozen-lockfile --ignore-scripts
       - name: Run Passport authentication tests
-        if: ${{ secrets.MOCKATOO_TEST_EMAIL && secrets.MOCKATOO_TEST_PASSWORD }}
+        if: steps.creds.outputs.present == 'true'
         env:
-          MOCKATOO_TEST_EMAIL: ${{ secrets.MOCKATOO_TEST_EMAIL }}
-          MOCKATOO_TEST_PASSWORD: ${{ secrets.MOCKATOO_TEST_PASSWORD }}
           MOCKATOO_OAUTH: 'true'
           NODE_ENV: test
         run: yarn nx test auth --runInBand
